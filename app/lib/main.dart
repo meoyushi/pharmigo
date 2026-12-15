@@ -30,6 +30,40 @@ class MyApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: buildPharmiGoTheme(),
       routerConfig: ref.watch(routerProvider),
+      builder: (context, child) {
+        if (!Config.demoMode || child == null) {
+          return child ?? const SizedBox.shrink();
+        }
+        final scheme = Theme.of(context).colorScheme;
+        return Column(
+          children: [
+            Material(
+              color: scheme.tertiaryContainer,
+              child: SafeArea(
+                bottom: false,
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    child: Text(
+                      'Demo mode • Sample data only',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: scheme.onTertiaryContainer,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(child: child),
+          ],
+        );
+      },
     );
   }
 }

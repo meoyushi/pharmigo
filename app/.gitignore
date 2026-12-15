@@ -30,8 +30,14 @@ migrate_working_dir/
 .flutter-plugins-dependencies
 .pub-cache/
 .pub/
+build/
 /build/
 /coverage/
+
+# Local environment and platform config
+android/local.properties
+env.json
+.env
 
 # Symbolication related
 app.*.symbols

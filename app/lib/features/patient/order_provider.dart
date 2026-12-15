@@ -81,6 +81,19 @@ class DemoOrderController extends Notifier<List<Order>> {
     _update(order.copyWith(status: status));
   }
 
+  void addQuote(String orderId, Quote quote) {
+    final order = find(orderId);
+    if (order == null) throw StateError('Order $orderId was not found.');
+    _update(
+      order.copyWith(
+        quotes: [quote, ...order.quotes],
+        status: order.status == OrderStatus.awaitingQuotes
+            ? OrderStatus.quoted
+            : order.status,
+      ),
+    );
+  }
+
   void _update(Order updated) {
     state = [
       for (final order in state)

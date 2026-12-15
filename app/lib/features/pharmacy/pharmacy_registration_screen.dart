@@ -257,6 +257,7 @@ class _PharmacyRegistrationScreenState
                   ),
                 Wrap(
                   spacing: 8,
+                  runSpacing: 8,
                   children: [
                     OutlinedButton.icon(
                       onPressed: submitting

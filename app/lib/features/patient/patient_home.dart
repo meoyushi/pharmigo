@@ -58,9 +58,11 @@ class PatientHome extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Recent orders',
-                style: Theme.of(context).textTheme.titleLarge,
+              Expanded(
+                child: Text(
+                  'Recent orders',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
               ),
               TextButton(
                 onPressed: () => context.push('/patient/history'),

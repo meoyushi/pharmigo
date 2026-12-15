@@ -14,6 +14,7 @@ void main() {
 
     expect(find.text('PharmiGo'), findsOneWidget);
     expect(find.text('Send OTP'), findsOneWidget);
+    expect(find.text('Demo mode • Sample data only'), findsOneWidget);
   });
 
   testWidgets('patient can complete the demo OTP login', (tester) async {
@@ -57,5 +58,82 @@ void main() {
 
     orders.updateStatus('demo-order', OrderStatus.delivered);
     expect(orders.find('demo-order')?.status, OrderStatus.delivered);
+  });
+
+  testWidgets('full demo flow works on phone and desktop sizes without overflow',
+      (tester) async {
+    Future<void> checkViewport(Size size) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(key: UniqueKey(), child: const MyApp()),
+      );
+      await tester.pumpAndSettle();
+
+      // Patient login -> create order -> confirm quote -> pay -> track
+      await tester.enterText(find.byType(TextField), '9876543211');
+      await tester.tap(find.text('Send OTP'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '123456');
+      await tester.tap(find.text('Verify and continue'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Start new order'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Ward 4, Bed 2');
+      final sampleButton = find.text('Use sample prescription (demo)');
+      await tester.ensureVisible(sampleButton);
+      await tester.pumpAndSettle();
+      await tester.tap(sampleButton);
+      await tester.pumpAndSettle();
+      final submitButton = find.text('Submit prescription');
+      await tester.scrollUntilVisible(
+        submitButton,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(submitButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text('CareWell Pharmacy'), findsOneWidget);
+      await tester.tap(find.text('CareWell Pharmacy'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Pay in demo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Delivery OTP'), findsOneWidget);
+      expect(find.text('482913'), findsOneWidget);
+
+      // Sign out and verify pharmacy flow on the same viewport
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Sign out'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), '9876543212');
+      await tester.tap(find.text('Send OTP'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '123456');
+      await tester.tap(find.text('Verify and continue'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Demo: mark as approved'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pharmacy inbox'), findsOneWidget);
+      await tester.tap(find.text('Active orders'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mark packed'), findsOneWidget);
+    }
+
+    await checkViewport(const Size(360, 640));
+    await checkViewport(const Size(1280, 800));
   });
 }

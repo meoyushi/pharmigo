@@ -1,20 +1,23 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../shared/models/models.dart';
 import '../../shared/money.dart';
+import '../patient/order_provider.dart';
 
-class RequestDetailScreen extends StatefulWidget {
+class RequestDetailScreen extends ConsumerStatefulWidget {
   final String requestId;
 
   const RequestDetailScreen({super.key, required this.requestId});
 
   @override
-  State<RequestDetailScreen> createState() => _RequestDetailScreenState();
+  ConsumerState<RequestDetailScreen> createState() =>
+      _RequestDetailScreenState();
 }
 
-class _RequestDetailScreenState extends State<RequestDetailScreen> {
+class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
   final lines = <MedicineLine>[MedicineLine(name: '', quantity: 1)];
   final etaController = TextEditingController(text: '30');
   final noteController = TextEditingController();
@@ -171,6 +174,7 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
                     icon: const Icon(Icons.add),
                     label: const Text('Add medicine'),
                   ),
+                  const SizedBox(height: 12),
                   TextField(
                     controller: etaController,
                     keyboardType: TextInputType.number,
@@ -204,6 +208,19 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
                         );
                         return;
                       }
+                      final notifier = ref.read(orderProvider.notifier);
+                      if (notifier.find(widget.requestId) != null) {
+                        notifier.addQuote(
+                          widget.requestId,
+                          Quote(
+                            id: 'q-${DateTime.now().microsecondsSinceEpoch}',
+                            pharmacyName: 'Demo Pharmacy',
+                            totalPaise: totalPaise,
+                            etaMinutes: int.parse(etaController.text.trim()),
+                            partial: lines.any((line) => !line.inStock),
+                          ),
+                        );
+                      }
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text(
@@ -221,12 +238,18 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
           );
 
           if (constraints.maxWidth >= 900) {
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: prescriptionViewer),
-                Expanded(child: SingleChildScrollView(child: quoteBuilder)),
-              ],
+            return Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(child: prescriptionViewer),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(child: SingleChildScrollView(child: quoteBuilder)),
+                ],
+              ),
             );
           }
           return ListView(

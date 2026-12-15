@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../shared/models/models.dart';
 import '../../shared/money.dart';
@@ -67,7 +68,22 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     if (order == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Order')),
-        body: const Center(child: Text('This order could not be found.')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('This order could not be found.'),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: () => context.go('/patient'),
+                  child: const Text('Back to home'),
+                ),
+              ],
+            ),
+          ),
+        ),
       );
     }
 
@@ -111,7 +127,21 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
             title: Text(currentOrder.hospital.name),
             subtitle: Text(currentOrder.deliverySpot),
           ),
-          if (currentOrder.status == OrderStatus.quoted) ...[
+          if (currentOrder.status == OrderStatus.awaitingQuotes ||
+              (currentOrder.status == OrderStatus.quoted && quotes.isEmpty)) ...[
+            const SizedBox(height: 12),
+            const Card(
+              child: ListTile(
+                leading: Icon(Icons.hourglass_top),
+                title: Text('Waiting for quotes'),
+                subtitle: Text(
+                  'Nearby pharmacies are reviewing your prescription.',
+                ),
+              ),
+            ),
+          ],
+          if (currentOrder.status == OrderStatus.quoted &&
+              quotes.isNotEmpty) ...[
             const SizedBox(height: 12),
             SegmentedButton<bool>(
               segments: const [
@@ -167,11 +197,14 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
                   children: [
                     const Text('Delivery OTP'),
                     const SizedBox(height: 8),
-                    Text(
-                      currentOrder.deliveryOtp ?? '------',
-                      style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                        letterSpacing: 8,
-                        fontWeight: FontWeight.bold,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        currentOrder.deliveryOtp ?? '------',
+                        style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                          letterSpacing: 8,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ],
@@ -196,6 +229,17 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
                 ),
                 title: Text(status.label),
               ),
+          ],
+          if (currentOrder.status == OrderStatus.cancelled ||
+              currentOrder.status == OrderStatus.refunded) ...[
+            const SizedBox(height: 12),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.info_outline),
+                title: Text(currentOrder.status.label),
+                subtitle: const Text('This order is no longer active.'),
+              ),
+            ),
           ],
         ],
       ),

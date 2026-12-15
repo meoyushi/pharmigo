@@ -9,7 +9,11 @@ out of scope (phase 2).
 `DEMO_MODE` is **on by default for `flutter run` and `flutter test`**, and
 **off by default for release builds** (`flutter build web --release`). This
 stops a production deploy from ever accepting the fake OTP `123456`.
-To deploy a public demo on purpose, build with `--dart-define=DEMO_MODE=true`.
+To deploy a public demo on purpose, build with:
+
+```powershell
+flutter build web --release --dart-define=DEMO_MODE=true
+```
 
 ## Run the demo
 

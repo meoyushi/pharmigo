@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/config.dart';
+import '../../shared/models/models.dart';
 import '../auth/auth_provider.dart';
+import '../patient/order_provider.dart';
 
 class PharmacyHome extends ConsumerStatefulWidget {
   const PharmacyHome({super.key});
@@ -35,10 +37,10 @@ class _PharmacyHomeState extends ConsumerState<PharmacyHome> {
           ],
         ),
         body: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -111,14 +113,47 @@ class _PharmacyHomeState extends ConsumerState<PharmacyHome> {
           ),
           const SizedBox(height: 16),
           Text('Open requests', style: Theme.of(context).textTheme.titleLarge),
-          Card(
-            child: ListTile(
-              leading: const CircleAvatar(child: Icon(Icons.receipt_long)),
-              title: const Text('Prescription request'),
-              subtitle: const Text('City General Hospital • 2.1 km'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push('/pharmacy/requests/request-1'),
-            ),
+          Builder(
+            builder: (context) {
+              final openRequests = ref
+                  .watch(orderProvider)
+                  .where(
+                    (order) =>
+                        order.status == OrderStatus.awaitingQuotes ||
+                        order.status == OrderStatus.quoted,
+                  )
+                  .toList();
+              if (openRequests.isEmpty) {
+                return const Card(
+                  child: ListTile(
+                    leading: Icon(Icons.inbox_outlined),
+                    title: Text('No open requests'),
+                    subtitle: Text(
+                      'New patient prescription requests will appear here.',
+                    ),
+                  ),
+                );
+              }
+              return Column(
+                children: [
+                  for (final order in openRequests)
+                    Card(
+                      child: ListTile(
+                        leading: const CircleAvatar(
+                          child: Icon(Icons.receipt_long),
+                        ),
+                        title: Text(order.hospital.name),
+                        subtitle: Text(
+                          '${order.deliverySpot} • ${order.quotes.length} quote(s)',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () =>
+                            context.push('/pharmacy/requests/${order.id}'),
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
         ],
       ),

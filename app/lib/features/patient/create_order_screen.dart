@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/config.dart';
 import 'order_provider.dart';
 import '../../shared/models/models.dart';
 
@@ -28,6 +29,7 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen> {
   final spotController = TextEditingController();
   Uint8List? prescriptionBytes;
   String? prescriptionName;
+  bool usingSamplePrescription = false;
   double uploadProgress = 0;
   bool submitting = false;
 
@@ -38,23 +40,32 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen> {
   }
 
   Future<void> pickPrescription(ImageSource source) async {
-    final file = await ImagePicker().pickImage(
-      source: source,
-      imageQuality: 72,
-      maxWidth: 1600,
-    );
-    if (file == null) return;
-    final bytes = await file.readAsBytes();
-    setState(() {
-      prescriptionBytes = bytes;
-      prescriptionName = file.name;
-      uploadProgress = 0;
-    });
+    try {
+      final file = await ImagePicker().pickImage(
+        source: source,
+        imageQuality: 72,
+        maxWidth: 1600,
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        prescriptionBytes = bytes;
+        prescriptionName = file.name;
+        usingSamplePrescription = false;
+        uploadProgress = 0;
+      });
+    } catch (exception) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not select prescription: $exception')),
+      );
+    }
   }
 
   Future<void> submit() async {
     if (hospital == null ||
-        prescriptionBytes == null ||
+        (prescriptionBytes == null && !usingSamplePrescription) ||
         spotController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -78,7 +89,7 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen> {
           hospital: hospital!,
           deliverySpot: spotController.text.trim(),
         );
-    context.go('/patient/orders/${order.id}');
+    context.pushReplacement('/patient/orders/${order.id}');
   }
 
   @override
@@ -92,6 +103,7 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen> {
         children: [
           DropdownButtonFormField<Hospital>(
             initialValue: hospital,
+            isExpanded: true,
             decoration: const InputDecoration(labelText: 'Hospital'),
             items: hospitals
                 .map(
@@ -132,6 +144,25 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen> {
                       height: 220,
                       fit: BoxFit.contain,
                     )
+                  else if (usingSamplePrescription)
+                    Container(
+                      height: 160,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .secondaryContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.description_outlined, size: 48),
+                          SizedBox(height: 8),
+                          Text('Sample prescription attached'),
+                        ],
+                      ),
+                    )
                   else
                     Container(
                       height: 160,
@@ -165,6 +196,7 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen> {
                     icon: const Icon(Icons.camera_alt),
                     label: const Text('Take photo'),
                   ),
+                  const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed: submitting
                         ? null
@@ -172,6 +204,21 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen> {
                     icon: const Icon(Icons.photo_library),
                     label: const Text('Choose from gallery'),
                   ),
+                  if (Config.demoMode) ...[
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: submitting
+                          ? null
+                          : () => setState(() {
+                              prescriptionBytes = null;
+                              prescriptionName = 'sample-prescription.png';
+                              usingSamplePrescription = true;
+                              uploadProgress = 0;
+                            }),
+                      icon: const Icon(Icons.auto_fix_high),
+                      label: const Text('Use sample prescription (demo)'),
+                    ),
+                  ],
                 ],
               ),
             ),
