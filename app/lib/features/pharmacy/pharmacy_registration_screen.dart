@@ -149,7 +149,7 @@ class _PharmacyRegistrationScreenState
       appBar: AppBar(title: const Text('Pharmacy registration')),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
+          constraints: const BoxConstraints(maxWidth: 480),
           child: Form(
             key: formKey,
             child: ListView(
@@ -275,7 +275,7 @@ class _PharmacyRegistrationScreenState
                     ),
                   ],
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
                 FilledButton(
                   onPressed: submitting ? null : submit,
                   child: submitting

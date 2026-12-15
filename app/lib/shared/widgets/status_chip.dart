@@ -28,33 +28,48 @@ extension OrderStatusText on OrderStatus {
   };
 
   Color color(ColorScheme scheme) => switch (this) {
-    OrderStatus.delivered => Colors.green.shade700,
-    OrderStatus.cancelled || OrderStatus.refunded => scheme.error,
-    _ => scheme.primary,
+    OrderStatus.delivered => scheme.primaryContainer,
+    OrderStatus.cancelled || OrderStatus.refunded => scheme.errorContainer,
+    _ => scheme.secondaryContainer,
+  };
+
+  Color foregroundColor(ColorScheme scheme) => switch (this) {
+    OrderStatus.delivered => scheme.onPrimaryContainer,
+    OrderStatus.cancelled || OrderStatus.refunded => scheme.onErrorContainer,
+    _ => scheme.onSecondaryContainer,
   };
 }
 
 class StatusChip extends StatelessWidget {
   final String label;
   final Color? color;
+  final Color? foregroundColor;
 
-  const StatusChip(this.label, {super.key, this.color});
+  const StatusChip(
+    this.label, {
+    super.key,
+    this.color,
+    this.foregroundColor,
+  });
 
   /// Chip for an order status, using the shared label and colour.
   factory StatusChip.order(OrderStatus status, ColorScheme scheme) =>
-      StatusChip(status.label, color: status.color(scheme));
+      StatusChip(
+        status.label,
+        color: status.color(scheme),
+        foregroundColor: status.foregroundColor(scheme),
+      );
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Chip(
       label: Text(label),
       side: BorderSide.none,
-      backgroundColor:
-          color ?? Theme.of(context).colorScheme.secondaryContainer,
+      backgroundColor: color ?? scheme.secondaryContainer,
       labelStyle: TextStyle(
-        color: color == null
-            ? Theme.of(context).colorScheme.onSecondaryContainer
-            : Colors.white,
+        color: foregroundColor ?? scheme.onSecondaryContainer,
+        fontWeight: FontWeight.w600,
       ),
     );
   }

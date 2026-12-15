@@ -1,16 +1,30 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../shared/models/models.dart';
 import '../../shared/widgets/status_chip.dart';
 import '../patient/order_provider.dart';
 
-class ActiveOrdersScreen extends ConsumerWidget {
+class ActiveOrdersScreen extends ConsumerStatefulWidget {
   const ActiveOrdersScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ActiveOrdersScreen> createState() => _ActiveOrdersScreenState();
+}
+
+class _ActiveOrdersScreenState extends ConsumerState<ActiveOrdersScreen> {
+  bool _loading = false;
+
+  Future<void> _refresh() async {
+    setState(() => _loading = true);
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    if (mounted) setState(() => _loading = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final orders = ref.watch(orderProvider).where((order) {
       return order.status == OrderStatus.paid ||
           order.status == OrderStatus.packed ||
@@ -18,68 +32,104 @@ class ActiveOrdersScreen extends ConsumerWidget {
     }).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Active orders')),
-      body: orders.isEmpty
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'No active demo orders. Complete a patient order and '
-                  'demo payment to see it here.',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            )
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                for (final order in orders)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Order ${order.id}',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          Text(order.deliverySpot),
-                          const SizedBox(height: 8),
-                          StatusChip.order(order.status, Theme.of(context).colorScheme),
-                          const SizedBox(height: 12),
-                          if (order.status == OrderStatus.paid)
-                            FilledButton(
-                              onPressed: () => ref
-                                  .read(orderProvider.notifier)
-                                  .updateStatus(order.id, OrderStatus.packed),
-                              child: const Text('Mark packed'),
-                            ),
-                          if (order.status == OrderStatus.packed)
-                            FilledButton(
-                              onPressed: () => ref
-                                  .read(orderProvider.notifier)
-                                  .updateStatus(
-                                    order.id,
-                                    OrderStatus.outForDelivery,
-                                  ),
-                              child: const Text('Out for delivery'),
-                            ),
-                          if (order.status == OrderStatus.outForDelivery)
-                            OutlinedButton(
-                              onPressed: () => _confirmHandover(
-                                context,
-                                ref,
-                                order.id,
-                                order.deliveryOtp,
-                              ),
-                              child: const Text('Enter delivery OTP'),
-                            ),
-                        ],
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 900),
+          child: orders.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.local_shipping_outlined, size: 48),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'No active demo orders yet.',
+                        textAlign: TextAlign.center,
                       ),
-                    ),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: () => context.pop(),
+                        child: const Text('Back to inbox'),
+                      ),
+                    ],
                   ),
-              ],
-            ),
+                )
+              : RefreshIndicator(
+                  onRefresh: _refresh,
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      if (_loading) ...[
+                        const LinearProgressIndicator(),
+                        const SizedBox(height: 12),
+                      ],
+                      for (final order in orders)
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  order.hospital.name,
+                                  style: Theme.of(context).textTheme.titleMedium,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Order ${order.id} • ${order.deliverySpot}',
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurfaceVariant,
+                                      ),
+                                ),
+                                const SizedBox(height: 8),
+                                StatusChip.order(
+                                  order.status,
+                                  Theme.of(context).colorScheme,
+                                ),
+                                const SizedBox(height: 12),
+                                if (order.status == OrderStatus.paid)
+                                  FilledButton(
+                                    onPressed: () => ref
+                                        .read(orderProvider.notifier)
+                                        .updateStatus(
+                                          order.id,
+                                          OrderStatus.packed,
+                                        ),
+                                    child: const Text('Mark packed'),
+                                  ),
+                                if (order.status == OrderStatus.packed)
+                                  FilledButton(
+                                    onPressed: () => ref
+                                        .read(orderProvider.notifier)
+                                        .updateStatus(
+                                          order.id,
+                                          OrderStatus.outForDelivery,
+                                        ),
+                                    child: const Text('Out for delivery'),
+                                  ),
+                                if (order.status == OrderStatus.outForDelivery)
+                                  OutlinedButton(
+                                    onPressed: () => _confirmHandover(
+                                      context,
+                                      ref,
+                                      order.id,
+                                      order.deliveryOtp,
+                                    ),
+                                    child: const Text('Enter delivery OTP'),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+        ),
+      ),
     );
   }
 

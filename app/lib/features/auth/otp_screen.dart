@@ -42,6 +42,8 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authProvider);
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -54,71 +56,108 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Enter the code sent to +91 ${auth.phone}',
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 24),
-                TextField(
-                  controller: controller,
-                  keyboardType: TextInputType.number,
-                  maxLength: 6,
-                  textAlign: TextAlign.center,
-                  decoration: InputDecoration(
-                    labelText: '6-digit OTP',
-                    errorText: error,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: auth.busy
-                      ? null
-                      : () async {
-                          final otp = controller.text.trim();
-                          if (!RegExp(r'^[0-9]{6}$').hasMatch(otp)) {
-                            setState(() => error = 'Enter all 6 digits');
-                            return;
-                          }
-                          final verified = await ref
-                              .read(authProvider.notifier)
-                              .verifyOtp(otp);
-                          if (!verified) {
-                            setState(
-                              () => error =
-                                  ref.read(authProvider).error ??
-                                  'Incorrect OTP',
-                            );
-                          }
-                        },
-                  child: const Text('Verify and continue'),
-                ),
-                const SizedBox(height: 12),
-                TextButton(
-                  onPressed: seconds == 0
-                      ? () {
-                          setState(() => seconds = 30);
-                          timer = Timer.periodic(const Duration(seconds: 1), (
-                            _,
-                          ) {
-                            if (seconds == 0) {
-                              timer?.cancel();
-                            } else {
-                              setState(() => seconds--);
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          color: scheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Icon(
+                          Icons.lock_outline_rounded,
+                          size: 28,
+                          color: scheme.onPrimaryContainer,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Enter verification code',
+                      textAlign: TextAlign.center,
+                      style: textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Enter the code sent to +91 ${auth.phone}',
+                      textAlign: TextAlign.center,
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    TextField(
+                      controller: controller,
+                      keyboardType: TextInputType.number,
+                      maxLength: 6,
+                      textAlign: TextAlign.center,
+                      decoration: InputDecoration(
+                        labelText: '6-digit OTP',
+                        errorText: error,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: auth.busy
+                          ? null
+                          : () async {
+                              final otp = controller.text.trim();
+                              if (!RegExp(r'^[0-9]{6}$').hasMatch(otp)) {
+                                setState(() => error = 'Enter all 6 digits');
+                                return;
+                              }
+                              final verified = await ref
+                                  .read(authProvider.notifier)
+                                  .verifyOtp(otp);
+                              if (!verified) {
+                                setState(
+                                  () => error =
+                                      ref.read(authProvider).error ??
+                                      'Incorrect OTP',
+                                );
+                              }
+                            },
+                      child: const Text('Verify and continue'),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: seconds == 0
+                          ? () {
+                              setState(() => seconds = 30);
+                              timer = Timer.periodic(
+                                const Duration(seconds: 1),
+                                (_) {
+                                  if (seconds == 0) {
+                                    timer?.cancel();
+                                  } else {
+                                    setState(() => seconds--);
+                                  }
+                                },
+                              );
+                              ref
+                                  .read(authProvider.notifier)
+                                  .sendOtp(auth.phone);
                             }
-                          });
-                          ref.read(authProvider.notifier).sendOtp(auth.phone);
-                        }
-                      : null,
-                  child: Text(
-                    seconds == 0 ? 'Resend OTP' : 'Resend in $seconds seconds',
-                  ),
+                          : null,
+                      child: Text(
+                        seconds == 0
+                            ? 'Resend OTP'
+                            : 'Resend in $seconds seconds',
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

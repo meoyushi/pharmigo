@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/config.dart';
 import '../../shared/models/models.dart';
 import '../../shared/money.dart';
 import '../../shared/widgets/status_chip.dart';
@@ -55,6 +56,44 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     );
   }
 
+  Future<void> _cancelOrder() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Cancel this order?'),
+        content: const Text(
+          'This will mark the demo order as cancelled.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep order'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Cancel order'),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true && mounted) {
+      ref
+          .read(orderProvider.notifier)
+          .updateStatus(widget.orderId, OrderStatus.cancelled);
+    }
+  }
+
+  void _advanceDemoStatus(OrderStatus current) {
+    final next = switch (current) {
+      OrderStatus.paid => OrderStatus.packed,
+      OrderStatus.packed => OrderStatus.outForDelivery,
+      OrderStatus.outForDelivery => OrderStatus.delivered,
+      _ => null,
+    };
+    if (next == null) return;
+    ref.read(orderProvider.notifier).updateStatus(widget.orderId, next);
+  }
+
   @override
   Widget build(BuildContext context) {
     final orders = ref.watch(orderProvider);
@@ -101,9 +140,12 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text('Order ${currentOrder.id}')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 900),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
           const Card(
             child: ListTile(
               leading: Icon(Icons.info_outline),
@@ -114,18 +156,48 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
               ),
             ),
           ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: StatusChip.order(
-              currentOrder.status,
-              Theme.of(context).colorScheme,
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    backgroundColor:
+                        Theme.of(context).colorScheme.primaryContainer,
+                    foregroundColor:
+                        Theme.of(context).colorScheme.onPrimaryContainer,
+                    child: const Icon(Icons.local_hospital_outlined),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          currentOrder.hospital.name,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          currentOrder.deliverySpot,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                              ),
+                        ),
+                        const SizedBox(height: 8),
+                        StatusChip.order(
+                          currentOrder.status,
+                          Theme.of(context).colorScheme,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          ListTile(
-            leading: const Icon(Icons.local_hospital_outlined),
-            title: Text(currentOrder.hospital.name),
-            subtitle: Text(currentOrder.deliverySpot),
           ),
           if (currentOrder.status == OrderStatus.awaitingQuotes ||
               (currentOrder.status == OrderStatus.quoted && quotes.isEmpty)) ...[
@@ -155,17 +227,53 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
             const SizedBox(height: 12),
             ...quotes.map(
               (quote) => Card(
-                child: ListTile(
-                  title: Text(quote.pharmacyName),
-                  subtitle: Text(
-                    '${quote.etaMinutes} min ETA'
-                    '${quote.partial ? ' • Partial availability' : ''}',
-                  ),
-                  trailing: Text(
-                    formatPaise(quote.totalPaise),
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
                   onTap: () => _selectQuote(quote),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        const CircleAvatar(
+                          child: Icon(Icons.local_pharmacy_outlined),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                quote.pharmacyName,
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${quote.etaMinutes} min ETA'
+                                '${quote.partial ? ' • Partial availability' : ''}',
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          formatPaise(quote.totalPaise),
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                        ),
+                        const SizedBox(width: 4),
+                        const Icon(Icons.chevron_right),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -191,20 +299,38 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
           if (paid) ...[
             const SizedBox(height: 12),
             Card(
+              color: Theme.of(context).colorScheme.primaryContainer,
               child: Padding(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(24),
                 child: Column(
                   children: [
-                    const Text('Delivery OTP'),
+                    Text(
+                      'Delivery OTP',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onPrimaryContainer,
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
                         currentOrder.deliveryOtp ?? '------',
-                        style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                          letterSpacing: 8,
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style: Theme.of(context).textTheme.displaySmall
+                            ?.copyWith(
+                              letterSpacing: 8,
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onPrimaryContainer,
+                            ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Share this code only when receiving your medicines.',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onPrimaryContainer,
                       ),
                     ),
                   ],
@@ -212,23 +338,88 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            for (final status in [
-              OrderStatus.paid,
-              OrderStatus.packed,
-              OrderStatus.outForDelivery,
-              OrderStatus.delivered,
-            ])
-              ListTile(
-                leading: Icon(
-                  currentOrder.status.index >= status.index
-                      ? Icons.check_circle
-                      : Icons.radio_button_unchecked,
-                  color: currentOrder.status.index >= status.index
-                      ? Colors.green
-                      : null,
-                ),
-                title: Text(status.label),
+            Card(
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Order progress',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            Text(
+                              '${(currentOrder.status.index - OrderStatus.paid.index + 1).clamp(1, 4)} / 4',
+                              style: Theme.of(context).textTheme.labelMedium,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: LinearProgressIndicator(
+                            value:
+                                ((currentOrder.status.index -
+                                            OrderStatus.paid.index +
+                                            1) /
+                                        4)
+                                    .clamp(0.25, 1.0),
+                            minHeight: 8,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  for (final status in [
+                    OrderStatus.paid,
+                    OrderStatus.packed,
+                    OrderStatus.outForDelivery,
+                    OrderStatus.delivered,
+                  ])
+                    ListTile(
+                      leading: Icon(
+                        currentOrder.status.index >= status.index
+                            ? Icons.check_circle
+                            : Icons.radio_button_unchecked,
+                        color: currentOrder.status.index >= status.index
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).colorScheme.outline,
+                      ),
+                      title: Text(
+                        status.label,
+                        style: TextStyle(
+                          fontWeight: currentOrder.status == status
+                              ? FontWeight.w600
+                              : FontWeight.normal,
+                        ),
+                      ),
+                    ),
+                ],
               ),
+            ),
+            if (Config.demoMode &&
+                currentOrder.status != OrderStatus.delivered) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => _advanceDemoStatus(currentOrder.status),
+                icon: const Icon(Icons.fast_forward_outlined),
+                label: const Text('Demo: advance delivery step'),
+              ),
+            ],
+          ],
+          if (currentOrder.status == OrderStatus.awaitingQuotes ||
+              currentOrder.status == OrderStatus.quoted ||
+              currentOrder.status == OrderStatus.confirmed) ...[
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: _cancelOrder,
+              child: const Text('Cancel order'),
+            ),
           ],
           if (currentOrder.status == OrderStatus.cancelled ||
               currentOrder.status == OrderStatus.refunded) ...[
@@ -242,6 +433,8 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
             ),
           ],
         ],
+          ),
+        ),
       ),
     );
   }

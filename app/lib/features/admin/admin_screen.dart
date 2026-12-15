@@ -17,6 +17,13 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
   int _section = 0;
   String _statusFilter = 'All';
   String _phoneSearch = '';
+  bool _loading = false;
+
+  Future<void> _refresh() async {
+    setState(() => _loading = true);
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    if (mounted) setState(() => _loading = false);
+  }
 
   final _pharmacies = <({String name, String licence, bool verified})>[
     (name: 'Northside Pharmacy', licence: 'DL-2024-001', verified: false),
@@ -158,32 +165,62 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
   }
 
   Widget _buildSection(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Text(
-          _sections[_section],
-          style: Theme.of(context).textTheme.headlineSmall,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 900),
+        child: RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (_loading) ...[
+                const LinearProgressIndicator(),
+                const SizedBox(height: 12),
+              ],
+              Text(
+                _sections[_section],
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Demo workspace — changes are kept in memory and are not sent to a backend.',
+              ),
+              const SizedBox(height: 16),
+              switch (_section) {
+                0 => _pharmacyQueue(context),
+                1 => _ordersTable(context),
+                2 => _paymentsTable(context),
+                3 => _usersTable(context),
+                _ => _auditLog(context),
+              },
+            ],
+          ),
         ),
-        const SizedBox(height: 8),
-        const Text(
-          'Demo workspace — changes are kept in memory and are not sent to a backend.',
-        ),
-        const SizedBox(height: 16),
-        switch (_section) {
-          0 => _pharmacyQueue(context),
-          1 => _ordersTable(context),
-          2 => _paymentsTable(context),
-          3 => _usersTable(context),
-          _ => _auditLog(context),
-        },
-      ],
+      ),
     );
   }
 
   Widget _pharmacyQueue(BuildContext context) {
     final pending = _pharmacies.where((item) => !item.verified).toList();
-    if (pending.isEmpty) return const Text('No pharmacies awaiting review.');
+    if (pending.isEmpty) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            children: [
+              const Icon(Icons.verified_outlined, size: 48),
+              const SizedBox(height: 12),
+              const Text('No pharmacies awaiting review.'),
+              const SizedBox(height: 16),
+              OutlinedButton(
+                onPressed: () => setState(() => _section = 1),
+                child: const Text('View orders'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Column(
       children: [
         for (final pharmacy in pending)
@@ -317,36 +354,58 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
           ],
         ),
         const SizedBox(height: 12),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: DataTable(
-            columns: const [
-              DataColumn(label: Text('Order')),
-              DataColumn(label: Text('Patient')),
-              DataColumn(label: Text('Status')),
-              DataColumn(label: Text('Rider')),
-              DataColumn(label: Text('Action')),
-            ],
-            rows: [
-              for (final order in filtered)
-                DataRow(
-                  cells: [
-                    DataCell(Text(order.id)),
-                    DataCell(Text(order.phone)),
-                    DataCell(Text(order.status.replaceAll('_', ' '))),
-                    DataCell(Text(order.rider)),
-                    DataCell(
-                      TextButton(
-                        onPressed: () => _assignRider(order),
-                        child: const Text('Assign rider'),
+        Card(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              columns: const [
+                DataColumn(label: Text('Order')),
+                DataColumn(label: Text('Patient')),
+                DataColumn(label: Text('Status')),
+                DataColumn(label: Text('Rider')),
+                DataColumn(label: Text('Action')),
+              ],
+              rows: [
+                for (final order in filtered)
+                  DataRow(
+                    cells: [
+                      DataCell(Text(order.id)),
+                      DataCell(Text(order.phone)),
+                      DataCell(Text(order.status.replaceAll('_', ' '))),
+                      DataCell(Text(order.rider)),
+                      DataCell(
+                        TextButton(
+                          onPressed: () => _assignRider(order),
+                          child: const Text('Assign rider'),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-            ],
+                    ],
+                  ),
+              ],
+            ),
           ),
         ),
-        if (filtered.isEmpty) const Text('No matching orders.'),
+        if (filtered.isEmpty)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                  const Icon(Icons.search_off, size: 48),
+                  const SizedBox(height: 12),
+                  const Text('No matching orders.'),
+                  const SizedBox(height: 16),
+                  OutlinedButton(
+                    onPressed: () => setState(() {
+                      _statusFilter = 'All';
+                      _phoneSearch = '';
+                    }),
+                    child: const Text('Clear filters'),
+                  ),
+                ],
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -381,35 +440,37 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
   }
 
   Widget _paymentsTable(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: DataTable(
-        columns: const [
-          DataColumn(label: Text('Payment')),
-          DataColumn(label: Text('Order')),
-          DataColumn(label: Text('Amount')),
-          DataColumn(label: Text('Status')),
-          DataColumn(label: Text('Action')),
-        ],
-        rows: [
-          for (final payment in _payments)
-            DataRow(
-              cells: [
-                DataCell(Text(payment.id)),
-                DataCell(Text(payment.order)),
-                DataCell(Text(formatPaise(payment.amountPaise))),
-                DataCell(Text(payment.refunded ? 'Refunded' : 'Captured')),
-                DataCell(
-                  TextButton(
-                    onPressed: payment.refunded
-                        ? null
-                        : () => _refundPayment(payment),
-                    child: const Text('Refund'),
+    return Card(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: DataTable(
+          columns: const [
+            DataColumn(label: Text('Payment')),
+            DataColumn(label: Text('Order')),
+            DataColumn(label: Text('Amount')),
+            DataColumn(label: Text('Status')),
+            DataColumn(label: Text('Action')),
+          ],
+          rows: [
+            for (final payment in _payments)
+              DataRow(
+                cells: [
+                  DataCell(Text(payment.id)),
+                  DataCell(Text(payment.order)),
+                  DataCell(Text(formatPaise(payment.amountPaise))),
+                  DataCell(Text(payment.refunded ? 'Refunded' : 'Captured')),
+                  DataCell(
+                    TextButton(
+                      onPressed: payment.refunded
+                          ? null
+                          : () => _refundPayment(payment),
+                      child: const Text('Refund'),
+                    ),
                   ),
-                ),
-              ],
-            ),
-        ],
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -450,42 +511,49 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
   }
 
   Widget _usersTable(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: DataTable(
-        columns: const [
-          DataColumn(label: Text('Phone')),
-          DataColumn(label: Text('Role')),
-          DataColumn(label: Text('Update role')),
-        ],
-        rows: [
-          for (final user in _users)
-            DataRow(
-              cells: [
-                DataCell(Text(user.phone)),
-                DataCell(Text(user.role)),
-                DataCell(
-                  DropdownButton<String>(
-                    value: user.role,
-                    items: ['patient', 'pharmacist', 'rider', 'admin']
-                        .map(
-                          (role) =>
-                              DropdownMenuItem(value: role, child: Text(role)),
-                        )
-                        .toList(),
-                    onChanged: (role) {
-                      if (role == null) return;
-                      setState(() {
-                        final index = _users.indexOf(user);
-                        _users[index] = (phone: user.phone, role: role);
-                        _audit.insert(0, 'Changed ${user.phone} role to $role');
-                      });
-                    },
+    return Card(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: DataTable(
+          columns: const [
+            DataColumn(label: Text('Phone')),
+            DataColumn(label: Text('Role')),
+            DataColumn(label: Text('Update role')),
+          ],
+          rows: [
+            for (final user in _users)
+              DataRow(
+                cells: [
+                  DataCell(Text(user.phone)),
+                  DataCell(Text(user.role)),
+                  DataCell(
+                    DropdownButton<String>(
+                      value: user.role,
+                      items: ['patient', 'pharmacist', 'rider', 'admin']
+                          .map(
+                            (role) => DropdownMenuItem(
+                              value: role,
+                              child: Text(role),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (role) {
+                        if (role == null) return;
+                        setState(() {
+                          final index = _users.indexOf(user);
+                          _users[index] = (phone: user.phone, role: role);
+                          _audit.insert(
+                            0,
+                            'Changed ${user.phone} role to $role',
+                          );
+                        });
+                      },
+                    ),
                   ),
-                ),
-              ],
-            ),
-        ],
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }

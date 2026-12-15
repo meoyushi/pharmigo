@@ -98,9 +98,12 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen> {
     hospital ??= hospitals.first;
     return Scaffold(
       appBar: AppBar(title: const Text('New medicine order')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
           DropdownButtonFormField<Hospital>(
             initialValue: hospital,
             isExpanded: true,
@@ -233,7 +236,9 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen> {
                   )
                 : const Text('Submit prescription'),
           ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }

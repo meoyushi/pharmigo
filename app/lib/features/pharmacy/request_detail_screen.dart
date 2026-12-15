@@ -58,7 +58,10 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text('Request ${widget.requestId}')),
-      body: LayoutBuilder(
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 900),
+          child: LayoutBuilder(
         builder: (context, constraints) {
           final prescriptionViewer = Card(
             child: SizedBox(
@@ -257,6 +260,8 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
             children: [prescriptionViewer, quoteBuilder],
           );
         },
+          ),
+        ),
       ),
     );
   }

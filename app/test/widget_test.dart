@@ -111,6 +111,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Delivery OTP'), findsOneWidget);
       expect(find.text('482913'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
 
       // Sign out and verify pharmacy flow on the same viewport
       await tester.tap(find.byIcon(Icons.arrow_back));
@@ -128,7 +130,7 @@ void main() {
       await tester.tap(find.text('Demo: mark as approved'));
       await tester.pumpAndSettle();
       expect(find.text('Pharmacy inbox'), findsOneWidget);
-      await tester.tap(find.text('Active orders'));
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Active orders'));
       await tester.pumpAndSettle();
       expect(find.text('Mark packed'), findsOneWidget);
     }
