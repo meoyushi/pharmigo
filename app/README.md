@@ -32,8 +32,10 @@ The last digit selects a demo role:
 - Any other digit — patient
 
 Patient order creation, prescription preview, sample pharmacy quotes, payment,
-and order tracking use local in-memory sample data. To exercise a pharmacy,
-sign in with a number ending in `2`, use **Demo: mark as approved**, and open
+and order tracking use local in-memory sample data. The delivery map shows a
+simulated route and position using demo coordinates, not live rider GPS. To
+exercise a pharmacy, sign in with a number ending in `2`, use
+**Demo: mark as approved**, and open
 **Active orders** after completing a patient order. Admin management actions
 also use in-memory sample data.
 

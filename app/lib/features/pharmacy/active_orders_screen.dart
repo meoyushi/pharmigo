@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../shared/models/models.dart';
+import '../../shared/widgets/delivery_map.dart';
 import '../../shared/widgets/status_chip.dart';
 import '../patient/order_provider.dart';
 
@@ -111,6 +112,14 @@ class _ActiveOrdersScreenState extends ConsumerState<ActiveOrdersScreen> {
                                         ),
                                     child: const Text('Out for delivery'),
                                   ),
+                                if (order.status ==
+                                    OrderStatus.outForDelivery) ...[
+                                  DeliveryMap(
+                                    key: ValueKey(order.id),
+                                    order: order,
+                                  ),
+                                  const SizedBox(height: 12),
+                                ],
                                 if (order.status == OrderStatus.outForDelivery)
                                   OutlinedButton(
                                     onPressed: () => _confirmHandover(
