@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/config.dart';
 import '../../shared/models/models.dart';
 import '../../shared/money.dart';
+import '../../shared/widgets/delivery_map.dart';
 import '../../shared/widgets/status_chip.dart';
 import 'order_provider.dart';
 
@@ -295,6 +296,10 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
               onPressed: _payInDemo,
               child: const Text('Pay in demo'),
             ),
+          ],
+          if (currentOrder.status == OrderStatus.outForDelivery) ...[
+            const SizedBox(height: 12),
+            DeliveryMap(key: ValueKey(currentOrder.id), order: currentOrder),
           ],
           if (paid) ...[
             const SizedBox(height: 12),

@@ -74,6 +74,7 @@ class Order {
   final List<Quote> quotes;
   final Quote? selectedQuote;
   final String? deliveryOtp;
+  final DateTime? dispatchedAt;
 
   const Order({
     required this.id,
@@ -83,6 +84,7 @@ class Order {
     this.quotes = const [],
     this.selectedQuote,
     this.deliveryOtp,
+    this.dispatchedAt,
   });
 
   Order copyWith({
@@ -90,6 +92,7 @@ class Order {
     List<Quote>? quotes,
     Quote? selectedQuote,
     String? deliveryOtp,
+    DateTime? dispatchedAt,
   }) {
     return Order(
       id: id,
@@ -99,6 +102,7 @@ class Order {
       quotes: quotes ?? this.quotes,
       selectedQuote: selectedQuote ?? this.selectedQuote,
       deliveryOtp: deliveryOtp ?? this.deliveryOtp,
+      dispatchedAt: dispatchedAt ?? this.dispatchedAt,
     );
   }
 }
