@@ -12,6 +12,7 @@ const _pharmacy = LatLng(21.1458, 79.0882);
 const _hospitals = {
   'h1': LatLng(21.1290, 79.0980),
   'h2': LatLng(21.1400, 79.0720),
+  'custom': LatLng(21.1350, 79.0800),
 };
 const _demoTrip = Duration(seconds: 60);
 

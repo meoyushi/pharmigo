@@ -14,6 +14,7 @@ final demoHospitalsProvider = Provider<List<Hospital>>(
   (_) => const [
     Hospital('h1', 'City General Hospital', 'Central Road'),
     Hospital('h2', 'St. Mary Medical Centre', 'Hospital Lane'),
+    Hospital('custom', 'Other / Home address', ''),
   ],
 );
 
@@ -26,6 +27,7 @@ class CreateOrderScreen extends ConsumerStatefulWidget {
 
 class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen> {
   Hospital? hospital;
+  final customAddressController = TextEditingController();
   final spotController = TextEditingController();
   Uint8List? prescriptionBytes;
   String? prescriptionName;
@@ -33,8 +35,11 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen> {
   double uploadProgress = 0;
   bool submitting = false;
 
+  bool get _isCustomAddress => hospital?.id == 'custom';
+
   @override
   void dispose() {
+    customAddressController.dispose();
     spotController.dispose();
     super.dispose();
   }
@@ -64,16 +69,25 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen> {
   }
 
   Future<void> submit() async {
+    final customAddress = customAddressController.text.trim();
     if (hospital == null ||
+        (_isCustomAddress && customAddress.isEmpty) ||
         (prescriptionBytes == null && !usingSamplePrescription) ||
         spotController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Choose a hospital, delivery spot and prescription.'),
+        SnackBar(
+          content: Text(
+            _isCustomAddress && customAddress.isEmpty
+                ? 'Enter a delivery address, delivery spot and prescription.'
+                : 'Choose a delivery location, spot and prescription.',
+          ),
         ),
       );
       return;
     }
+    final destination = _isCustomAddress
+        ? Hospital('custom', customAddress, customAddress)
+        : hospital!;
     setState(() {
       submitting = true;
       uploadProgress = 0.25;
@@ -86,7 +100,7 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen> {
     final order = ref
         .read(orderProvider.notifier)
         .createOrder(
-          hospital: hospital!,
+          hospital: destination,
           deliverySpot: spotController.text.trim(),
         );
     context.pushReplacement('/patient/orders/${order.id}');
@@ -107,7 +121,9 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen> {
           DropdownButtonFormField<Hospital>(
             initialValue: hospital,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Hospital'),
+            decoration: const InputDecoration(
+              labelText: 'Hospital / Delivery location',
+            ),
             items: hospitals
                 .map(
                   (item) =>
@@ -116,6 +132,17 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen> {
                 .toList(),
             onChanged: (value) => setState(() => hospital = value),
           ),
+          if (_isCustomAddress) ...[
+            const SizedBox(height: 16),
+            TextField(
+              controller: customAddressController,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Delivery address',
+                hintText: 'Flat 204, Green Park Residency, Dharampeth',
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           const Text(
             'Demo mode: sample pharmacies and quotes are used. '
@@ -124,9 +151,13 @@ class _CreateOrderScreenState extends ConsumerState<CreateOrderScreen> {
           const SizedBox(height: 16),
           TextField(
             controller: spotController,
-            decoration: const InputDecoration(
-              labelText: 'Ward / bed / delivery spot',
-              hintText: 'Ward 3, Bed 12',
+            decoration: InputDecoration(
+              labelText: _isCustomAddress
+                  ? 'Flat / floor / landmark'
+                  : 'Ward / bed / delivery spot',
+              hintText: _isCustomAddress
+                  ? '2nd floor, near main gate'
+                  : 'Ward 3, Bed 12',
             ),
           ),
           const SizedBox(height: 16),
